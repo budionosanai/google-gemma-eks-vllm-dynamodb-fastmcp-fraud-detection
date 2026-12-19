@@ -54,7 +54,7 @@ This repository explain end-to-end fraud detection case that can analyze new tra
 
 You can see the instruction in [this file.](./INSTRUCTION.md)
 
-## 💰 Cost
+## 💰 Cost (Oregon / us-west-2)
 
 | AWS Service | Description |
 | :--- | :--- |
@@ -80,8 +80,7 @@ You can see the instruction in [this file.](./INSTRUCTION.md)
 
 ## ✍️ Tutorial Blog
 
-- https://dev.to/budionosan/mcp-server-part-1-sagemaker-studio-vllm-gemma-4-and-terraform-for-fraud-detection-3k3e
-- https://dev.to/budionosan/mcp-server-part-2-sagemaker-studio-kubernetes-manifest-load-balancer-and-mcp-client-for-fraud-22eh
+https://pub.towardsai.net/build-fraud-detection-mcp-using-amazon-eks-amazon-dynamodb-vllm-and-google-gemma-4-4fe8ae9ed43c
 
 ## 🙏 Acknowledgments
 

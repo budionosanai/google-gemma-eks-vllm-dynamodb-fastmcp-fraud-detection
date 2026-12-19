@@ -1,6 +1,6 @@
-## MCP Server Part 1 : SageMaker Studio, vLLM, Gemma 4 and Terraform for Fraud Detection
+## vLLM image, fraud detection MCP image and infrastructure-as-code / Terraform
 
-1. Make sure already followed the instructions at [this link](https://dev.to/budionosan/mcp-server-part-1-sagemaker-studio-vllm-gemma-4-and-terraform-for-fraud-detection-3k3e) from step 1 until step 6 about installing Terraform and kubectl.
+1. Make sure already followed the instruction of **Service Quotas** and **SageMaker Studio**
 
 2. Clone this repository in the JupyterLab instance terminal and all files are now available.
 ```
@@ -32,33 +32,45 @@ pip install sagemaker-studio-image-build
 sm-docker build . --repository mcp-server-gemma-4:latest
 ```
 
-5. Run this Terraform command in the **terraform** folder to create EKS cluster, DynamoDB table and VPC networking.
+5. Run this script to install Terraform. 
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+brew install gcc
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+terraform --version
+```
+
+6. Run this Terraform command in the **terraform** folder to create EKS cluster, DynamoDB table and VPC networking.
 ```
 cd ..
-
 cd terraform
-
 terraform init
-
 terraform plan
-
 terraform apply --auto-approve
 ```
 
-6. Run this script in the **scripts** folder to generate data and upload it to the "Transactions" DynamoDB table.
+7. Run this script in the **scripts** folder to generate data and upload it to the "Transactions" DynamoDB table.
 ```
 cd ..
-
 cd scripts
-
 python generate-data.py
 ```
 
 ![DynamoDB data](./images/dynamodb-data.PNG)
 
-## MCP Server Part 2 : SageMaker Studio, Kubernetes manifest, Load Balancer and MCP Client for Fraud Detection
+##
 
-1. Run this script in the **manifests** folder to update the EKS Auto Mode cluster.
+1. Run this command to install kubectl
+```
+curl -O https://s3.us-west-2.amazonaws.com/amazon-eks/1.35.3/2026-04-08/bin/linux/amd64/kubectl
+chmod +x ./kubectl
+mkdir -p $HOME/bin && cp ./kubectl $HOME/bin/kubectl && export PATH=$HOME/bin:$PATH
+kubectl version --client
+```
+
+2. Run this script in the **manifests** folder to update the EKS Auto Mode cluster.
 ```
 cd ..
 
@@ -88,7 +100,7 @@ aws eks associate-access-policy \
   --region us-west-2
 ```
 
-2. Apply this Kubernetes manifest in the **manifests/vllm** folder to deploy the vLLM service.
+3. Apply this Kubernetes manifest in the **manifests/vllm** folder to deploy the vLLM service.
 ```
 cd vllm
 kubectl apply -f ebs.yaml
@@ -100,7 +112,7 @@ kubectl apply -f service.yaml
 
 ![vLLM manifest](./images/vllm-manifest.PNG)
 
-3. Run this script in the **manifests/mcp-server** folder to create and configure EKS Pod Identity for access to Amazon DynamoDB.
+4. Run this script in the **manifests/mcp-server** folder to create and configure EKS Pod Identity for access to Amazon DynamoDB.
 ```
 cd ..
 
@@ -160,7 +172,7 @@ aws eks create-pod-identity-association \
     --role-arn arn:aws:iam::${AWS_ACCOUNT_ID}:role/MCPServerPodRole
 ```
 
-4. Apply this Kubernetes manifest in the **manifests/mcp-server** folder to deploy the MCP server ingress/load balancer.
+5. Apply this Kubernetes manifest in the **manifests/mcp-server** folder to deploy the MCP server ingress/load balancer.
 ```
 kubectl apply -f serviceaccount.yaml
 envsubst < deployment.yaml | kubectl apply -f -
@@ -172,44 +184,36 @@ kubectl apply -f ingress.yaml
 
 ![MCP server manifest](./images/mcp-server-manifest.PNG)
 
-4A. [OPTIONAL] Navigate to Amazon EC2 -> Load Balancing -> Load Balancers to make sure ingress/load balancer is now available and wait until load balancer status change to Active.
+6. Open Amazon EC2 and navigate to Load Balancers under Load Balancing and wait until the load balancer status changes to Active.
 
 ![MCP server ALB](./images/mcp-server-alb.PNG)
 
-5. To access the MCP server, you need an MCP client such as the native MCP client from FastMCP or the MCP client from Langchain. Run this script in the **mcp-client** folder to run the fraud detection MCP client.
+7. To access the fraud detection MCP server, you need an MCP-compatible client such as FastMCP or Langchain MCP adapter. Run this command in the **mcp-client** folder to invoke the fraud detection MCP client through load balancer URL.
 ```
 cd ..
-
 cd ..
-
 cd mcp-client
-
 pip install langchain-mcp-adapters
-
 ALB_URL=$(kubectl get ingress mcp-server-gemma -o jsonpath='{.status.loadBalancer.ingress[0].hostname}') python mcp-with-langchain.py
-
 ALB_URL=$(kubectl get ingress mcp-server-gemma -o jsonpath='{.status.loadBalancer.ingress[0].hostname}') python mcp-without-langchain.py
 ```
 
 ![MCP client result](./images/mcp-client-result.PNG)
 
-6. Run this Terraform command in the **terraform** folder to delete all AWS services such as EKS, VPC, DynamoDB and other services.
+8. Run this Terraform command in the **terraform** folder to delete all AWS services such as EKS, VPC, DynamoDB and other services.
 ```
 cd ..
-
 cd terraform
-
 terraform destroy --auto-approve
 ```
 
-7. Run this script to delete the vLLM image and fraud detection MCP server image in the ECR private repositories.
+9. Run this script to delete the vLLM image and fraud detection MCP server image in the ECR private repositories.
 ```
 aws ecr delete-repository --repository-name mcp-server-gemma-4 --force --region us-west-2
-
 aws ecr delete-repository --repository-name vllm-gemma-4-eks --force --region us-west-2
 ```
 
-8. Run this script to delete the IAM role and IAM policy.
+10. Run this script to delete the IAM role and IAM policy.
 ```
 export POLICY_ARN=$(aws iam list-policies \
     --scope Local \
@@ -223,4 +227,4 @@ aws iam delete-policy --policy-arn "$POLICY_ARN"
 aws iam delete-role --role-name MCPServerPodRole
 ```
 
-9. In SageMaker Studio JupyterLab, click **Stop space** and [delete your SageMaker Studio domain.](https://docs.aws.amazon.com/sagemaker/latest/dg/gs-studio-delete-domain.html#gs-studio-delete-domain-studio)
+11. In SageMaker Studio JupyterLab, click **Stop space** and [delete your SageMaker Studio domain.](https://docs.aws.amazon.com/sagemaker/latest/dg/gs-studio-delete-domain.html#gs-studio-delete-domain-studio)
